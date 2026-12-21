@@ -162,6 +162,13 @@ class BlockedHosts(unittest.TestCase):
         self.assertTrue(browser.host_blocked("https://www.shop.example./dp/1", ["shop.example"]))
         self.assertTrue(browser.host_blocked("https://shop.example/dp/1", ["shop.example."]))
 
+    def test_the_sites_own_visitor_counter_on_any_host(self):
+        self.assertTrue(browser.request_blocked("https://haptco.com/_vercel/insights/script.js", []))
+        self.assertTrue(browser.request_blocked("https://shop.example/_vercel/insights/view", []))
+        self.assertTrue(browser.request_blocked("https://shop.example/_vercel/speed-insights/vitals", []))
+        self.assertFalse(browser.request_blocked("https://haptco.com/tools/move-in-inspection", []))
+        self.assertTrue(browser.request_blocked("https://api.mixpanel.com/track", ["mixpanel.com"]))
+
 
 class Gestures(unittest.TestCase):
     def test_unknown_gesture_stops_before_the_browser(self):

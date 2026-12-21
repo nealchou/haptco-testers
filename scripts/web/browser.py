@@ -41,6 +41,16 @@ def host_blocked(url, hosts):
     return any(host == h or host.endswith("." + h) for h in (x.lower().rstrip(".") for x in hosts))
 
 
+# The site's own visitor counter (Vercel Web Analytics, Speed Insights) is served from the site's own host, so no
+# host rule can stop it, and every tester's visit would count as a real visitor's.
+COUNTER_PATHS = ("/_vercel/insights/", "/_vercel/speed-insights/")
+
+
+def request_blocked(url, hosts):
+    """True for a blocked host, or for the site's own visitor counter on any host."""
+    return host_blocked(url, hosts) or urlsplit(url).path.startswith(COUNTER_PATHS)
+
+
 def numbers(args):
     """The numbers of a gesture's arguments (positions in CSS pixels)."""
     try:
@@ -116,10 +126,9 @@ class Browser:
             )
         self.browser = getattr(pw, self.engine).launch(headless=True)
         self.context = self.browser.new_context(**opts)
-        if self.hosts:
-            blocked = lambda url: host_blocked(url, self.hosts)  # noqa: E731
-            self.context.route(blocked, self._block)
-            self.context.route_web_socket(blocked, lambda ws: ws.close())
+        blocked = lambda url: request_blocked(url, self.hosts)  # noqa: E731
+        self.context.route(blocked, self._block)
+        self.context.route_web_socket(blocked, lambda ws: ws.close())
         self._watch(self.context.new_page(), opened=False)
         self.context.on("page", self._watch)  # after the first page: only tabs the site opens
         try:
@@ -183,7 +192,7 @@ class Browser:
 
     def _failed(self, request):
         # A load the page or a navigation cancelled is not a failure; nor is a host blocked on purpose
-        if host_blocked(request.url, self.hosts) or re.search(r"cancel|abort", request.failure or "", re.I):
+        if request_blocked(request.url, self.hosts) or re.search(r"cancel|abort", request.failure or "", re.I):
             return
         self.note(f"request failed ({request.failure}): {request.url}")
 
